@@ -330,6 +330,7 @@ class DatasetRestApi(SoftDeleteApiMixin, BaseSupersetModelRestApi):
         # the preview of it unless an operator grants a second permission.
         "partition_mapping_preview": "write",
         "column_usage": "write",
+        "detect_datetime_formats": "write",
     }
     include_route_methods = RouteMethod.REST_MODEL_VIEW_CRUD_SET | {
         RouteMethod.EXPORT,
@@ -343,6 +344,7 @@ class DatasetRestApi(SoftDeleteApiMixin, BaseSupersetModelRestApi):
         "purge",
         "purge_impact",
         "refresh",
+        "detect_datetime_formats",
         "related_objects",
         "column_usage",
         "duplicate",
@@ -1459,6 +1461,7 @@ class DatasetRestApi(SoftDeleteApiMixin, BaseSupersetModelRestApi):
                         type: object
                         additionalProperties:
                           type: string
+                          nullable: true
             401:
               $ref: '#/components/responses/401'
             403:

@@ -1956,3 +1956,60 @@ def test_refresh_dataset_self_referential_cause_is_not_422(
     response = client.put("/api/v1/dataset/1/refresh")
 
     assert response.status_code != 422
+
+
+@pytest.mark.parametrize("query,force", [("", False), ("?force=true", True)])
+def test_detect_datetime_formats(
+    session: Session,
+    client: FlaskClient,
+    full_api_access: None,
+    mocker: MockerFixture,
+    query: str,
+    force: bool,
+) -> None:
+    """An editor of the dataset can detect its formats, optionally forced."""
+    dataset = _create_dataset("test_detect_formats")
+    mocker.patch("superset.datasets.api.security_manager.raise_for_editorship")
+    detect = mocker.patch(
+        "superset.datasets.datetime_format_detector.DatetimeFormatDetector.detect_all_formats",
+        return_value={"ds": "%d/%m/%Y"},
+    )
+
+    response = client.post(
+        f"/api/v1/dataset/{dataset.id}/detect_datetime_formats{query}"
+    )
+
+    assert response.status_code == 200
+    assert response.json["formats"] == {"ds": "%d/%m/%Y"}
+    detect.assert_called_once_with(dataset, force=force)
+
+
+def test_detect_datetime_formats_requires_editorship(
+    session: Session,
+    client: FlaskClient,
+    full_api_access: None,
+    mocker: MockerFixture,
+) -> None:
+    """Holding ``can_write`` isn't enough to detect formats of any dataset."""
+    from superset.exceptions import SupersetSecurityException
+
+    dataset = _create_dataset("test_detect_formats_forbidden")
+    mocker.patch(
+        "superset.datasets.api.security_manager.raise_for_editorship",
+        side_effect=SupersetSecurityException(MagicMock()),
+    )
+    detect = mocker.patch(
+        "superset.datasets.datetime_format_detector.DatetimeFormatDetector.detect_all_formats"
+    )
+
+    response = client.post(f"/api/v1/dataset/{dataset.id}/detect_datetime_formats")
+
+    assert response.status_code == 403
+    detect.assert_not_called()
+
+
+def test_detect_datetime_formats_uses_write_permission() -> None:
+    """The route is authorized by ``can_write``, which stock roles carry."""
+    from superset.datasets.api import DatasetRestApi
+
+    assert DatasetRestApi.method_permission_name["detect_datetime_formats"] == "write"
